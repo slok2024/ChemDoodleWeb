@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>ChemDoodle Pro - 化学研究工作站</title>
+    
+    <link rel="stylesheet" href="install/ChemDoodleWeb.css" type="text/css">
+    <script type="text/javascript" src="install/ChemDoodleWeb.js"></script>
+    <script type="text/javascript" src="install/ChemDoodleWeb-uis.js"></script>
+
+    <style>
+        :root { --accent-color: #0078d4; --bg-color: #f3f2f1; }
+        body { margin: 0; font-family: 'Segoe UI', "Microsoft YaHei", sans-serif; background: var(--bg-color); color: #323130; overflow: hidden; }
+
+        .top-nav { background: #001f3f; color: white; padding: 0 20px; height: 48px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .logo { font-weight: 600; letter-spacing: 1px; }
+
+        .lang-toggle { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.5); color: white; padding: 4px 12px; border-radius: 15px; cursor: pointer; font-size: 12px; transition: 0.3s; }
+        .lang-toggle:hover { background: rgba(255,255,255,0.4); }
+
+        .workspace { display: flex; height: calc(100vh - 48px); padding: 15px; box-sizing: border-box; gap: 15px; }
+        .canvas-card { flex: 1; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e1dfdd; }
+        
+        .sidebar { width: 320px; display: flex; flex-direction: column; gap: 15px; }
+        .card { background: white; border-radius: 8px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid #e1dfdd; }
+        .card-title { font-size: 12px; font-weight: 700; color: #605e5c; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid #f3f2f1; padding-bottom: 5px; display: flex; align-items: center; justify-content: space-between; }
+
+        #viewer3d-box { background: #000; border-radius: 6px; overflow: hidden; height: 260px; }
+        .property-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .property-item { background: #faf9f8; padding: 8px; border-radius: 4px; border: 1px solid #f3f2f1; }
+        .label { font-size: 11px; color: #a19f9d; display: block; margin-bottom: 2px; }
+        .value { font-family: 'Consolas', monospace; font-size: 14px; font-weight: 600; color: #0078d4; }
+        .smiles-area { font-family: 'Consolas', monospace; font-size: 11px; background: #f3f2f1; padding: 10px; border-radius: 4px; word-break: break-all; color: #444; min-height: 40px; margin-top: 5px; }
+
+        .btn-clear { width:100%; padding:12px; background:#d83b01; color:white; border:none; border-radius:6px; cursor:pointer; font-weight:600; transition: 0.2s; }
+        .btn-clear:hover { background: #a4262c; }
+    </style>
+</head>
+<body>
+
+    <div class="top-nav">
+        <div class="logo">CHEMDOODLE <span style="font-weight: 200;">WEB PRO</span></div>
+        <button class="lang-toggle" onclick="toggleLanguage()" id="langBtn">English</button>
+    </div>
+
+    <div class="workspace">
+        <div class="canvas-card" id="main-editor">
+            <script type="text/javascript">
+                let sketcher = new ChemDoodle.SketcherCanvas('sketcher-id', 800, 600, {
+                    useServices: false,
+                    isMobile: false
+                });
+                sketcher.specs.atoms_displayLabels_ALL = true;
+                sketcher.specs.bonds_useJMOLColors = true;
+                sketcher.specs.bonds_width_2D = 2.0;
+                sketcher.repaint();
+
+                function fitCanvas() {
+                    const box = document.getElementById('main-editor');
+                    sketcher.resize(box.clientWidth, box.clientHeight);
+                }
+                window.addEventListener('resize', fitCanvas);
+                setTimeout(fitCanvas, 200);
+            </script>
+        </div>
+
+        <div class="sidebar">
+            <div class="card">
+                <div class="card-title" id="t-3d-title">3D 实时模型 <span style="color: #00ad56;">● 运行中</span></div>
+                <div id="viewer3d-box">
+                    <script type="text/javascript">
+                        let transformer = new ChemDoodle.TransformCanvas3D('viewer3d-id', 290, 260);
+                        transformer.specs.set3DRepresentation('Ball and Stick');
+                        transformer.specs.backgroundColor = '#000000';
+                        transformer.repaint();
+                    </script>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title" id="t-analysis-title">分子分析面板</div>
+                <div class="property-grid">
+                    <div class="property-item">
+                        <span class="label" id="t-formula-label">分子式</span>
+                        <span id="formula" class="value">-</span>
+                    </div>
+                    <div class="property-item">
+                        <span class="label" id="t-mw-label">分子量 (g/mol)</span>
+                        <span id="mw" class="value">-</span>
+                    </div>
+                </div>
+                <div style="margin-top:15px;">
+                    <span class="label" id="t-smiles-label">SMILES 字符串</span>
+                    <div id="smiles" class="smiles-area">等待绘制...</div>
+                </div>
+            </div>
+
+            <button class="btn-clear" onclick="sketcher.clear()" id="t-clear-btn">清空所有工作区</button>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        // 语言字典
+        const i18n = {
+            zh: {
+                langBtn: "English",
+                '3d-title': '3D 实时模型 <span style="color: #00ad56;">● 运行中</span>',
+                'analysis-title': '分子分析面板',
+                'formula-label': '分子式',
+                'mw-label': '分子量 (g/mol)',
+                'smiles-label': 'SMILES 字符串',
+                'clear-btn': '清空所有工作区',
+                'wait': '等待绘制...'
+            },
+            en: {
+                langBtn: "中文",
+                '3d-title': '3D Real-time Model <span style="color: #00ad56;">● LIVE</span>',
+                'analysis-title': 'Molecular Analysis',
+                'formula-label': 'Formula',
+                'mw-label': 'Molar Mass',
+                'smiles-label': 'SMILES String',
+                'clear-btn': 'Clear Workspace',
+                'wait': 'Waiting for input...'
+            }
+        };
+
+        let currentLang = 'zh';
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            const dict = i18n[currentLang];
+            
+            document.getElementById('langBtn').innerText = dict.langBtn;
+            document.getElementById('t-3d-title').innerHTML = dict['3d-title'];
+            document.getElementById('t-analysis-title').innerText = dict['analysis-title'];
+            document.getElementById('t-formula-label').innerText = dict['formula-label'];
+            document.getElementById('t-mw-label').innerText = dict['mw-label'];
+            document.getElementById('t-smiles-label').innerText = dict['smiles-label'];
+            document.getElementById('t-clear-btn').innerText = dict['clear-btn'];
+            
+            // 刷新 SMILES 状态文字
+            if (document.getElementById('smiles').innerText.includes('等待') || 
+                document.getElementById('smiles').innerText.includes('Waiting')) {
+                document.getElementById('smiles').innerText = dict.wait;
+            }
+        }
+
+        // 联动逻辑
+        sketcher.onchange = function() {
+            let mol = sketcher.getMolecule();
+            transformer.loadMolecule(mol);
+            
+            const formula = ChemDoodle.lib.molecules.getFormula(mol);
+            const mw = mol.getMolecularWeight().toFixed(2);
+            const smiles = ChemDoodle.writeSMILES(mol);
+
+            document.getElementById('formula').innerText = formula || '-';
+            document.getElementById('mw').innerText = mw > 0 ? mw : '-';
+            document.getElementById('smiles').innerText = smiles || i18n[currentLang].wait;
+        };
+    </script>
+</body>
+</html>
